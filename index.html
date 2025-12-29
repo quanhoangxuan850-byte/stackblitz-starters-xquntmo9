@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>CHÂU LỰU ĐẠN V30 - SUPREME</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<style>
+    body { background:#050505; color:#fff; font-family: 'Segoe UI', sans-serif; margin:0; overflow:hidden; display:flex; justify-content:center; align-items:center; height:100vh; touch-action: none; }
+    #game-box { position:relative; width:950px; height:600px; background:#111; border:4px solid #444; border-radius:10px; overflow:hidden; box-shadow: 0 0 30px rgba(255,0,0,0.3); }
+    canvas { display:block; background: radial-gradient(circle, #222, #000); }
+    .screen { position:absolute; inset:0; background:rgba(0,0,0,0.95); display:flex; flex-direction:column; align-items:center; justify-content:center; z-index:100; text-align:center; padding: 20px; }
+    .hidden { display:none !important; }
+    .grid { display:grid; grid-template-columns: repeat(5, 1fr); gap:8px; max-height:280px; overflow-y:auto; padding:15px; background:#0a0a0a; border-radius:10px; width:90%; }
+    .slot { background:#1e272e; padding:10px; border-radius:8px; cursor:pointer; border:2px solid #444; position:relative; }
+    .slot.equipped { border-color:#00ff88; box-shadow: 0 0 10px #00ff88; }
+    .btn { background:#2ecc71; border:none; color:white; padding:12px 25px; margin:5px; border-radius:30px; font-weight:bold; cursor:pointer; width:220px; border-bottom:4px solid #27ae60; }
+    #hud { position:absolute; top:15px; left:15px; z-index:50; pointer-events:none; }
+    .p-stat { background:rgba(0,0,0,0.8); padding:8px 12px; border-radius:5px; border-left:5px solid #2ecc71; font-weight:bold; font-size: 13px; margin-bottom: 5px; min-width: 180px; }
+    #controls { position:absolute; bottom:20px; left:20px; display:grid; grid-template-columns: repeat(3, 70px); gap:10px; z-index:60; }
+    .c-btn { width:70px; height:70px; background:rgba(255,255,255,0.1); border-radius:10px; display:flex; justify-content:center; align-items:center; font-size:30px; border:1px solid #444; }
+    #action-btns { position:absolute; bottom:20px; right:20px; z-index:60; }
+    .a-btn { width:90px; height:90px; background:rgba(231, 76, 60, 0.7); border-radius:50%; display:flex; justify-content:center; align-items:center; font-weight:bold; border:3px solid #fff; color:white; }
+</style>
+</head>
+<body>
+
+<div id="game-box">
+    <div id="menu-login" class="screen">
+        <h1 style="color:#e74c3c; font-size:55px; text-shadow: 3px 3px #000;">CHÂU LỰU ĐẠN V30</h1>
+        <input type="text" id="username-input" placeholder="Tên của bạn..." style="padding:15px; width:250px; margin:20px; border-radius:10px; text-align:center; font-size:18px;">
+        <button class="btn" onclick="login()">VÀO GAME</button>
+    </div>
+
+    <div id="menu-main" class="screen hidden">
+        <div id="main-preview" style="width:120px; height:150px; position:relative; margin-bottom:10px;"></div>
+        <h2 id="welcome-txt" style="color:#f1c40f;"></h2>
+        <div style="font-size:22px; margin-bottom:15px;">💰 <span id="m-val-main">0</span></div>
+        <button class="btn" onclick="openScreen('menu-mode')">CHƠI TRẬN MỚI</button>
+        <button class="btn" style="background:#3498db" onclick="openScreen('menu-shop')">CỬA HÀNG (50 ĐỒ)</button>
+        <button class="btn" style="background:#9b59b6" onclick="openScreen('menu-custom')">TRANG TRÍ (3 SLOT)</button>
+    </div>
+
+    <div id="menu-shop" class="screen hidden">
+        <h2>CỬA HÀNG (Tiền: <span id="m-val-shop">0</span>)</h2>
+        <div id="shop-grid" class="grid"></div>
+        <button class="btn" onclick="openScreen('menu-main')">QUAY LẠI</button>
+    </div>
+
+    <div id="menu-custom" class="screen hidden">
+        <h2>TỦ ĐỒ TRANG TRÍ</h2>
+        <div id="cust-preview" style="width:120px; height:150px; position:relative; margin-bottom:10px;"></div>
+        <div id="custom-grid" class="grid"></div>
+        <button class="btn" onclick="openScreen('menu-main')">XÁC NHẬN</button>
+    </div>
+
+    <div id="menu-mode" class="screen hidden">
+        <button class="btn" onclick="setMode('normal')">ĐẤU THƯỜNG (+200$)</button>
+        <button class="btn" style="background:#f1c40f; color:#000" onclick="setMode('boss')">ĐẠI CHIẾN 2 BOSS (+1000$)</button>
+        <button class="btn" style="background:#444" onclick="openScreen('menu-main')">QUAY LẠI</button>
+    </div>
+
+    <div id="menu-end" class="screen hidden">
+        <h1 id="end-title"></h1>
+        <p id="end-msg" style="font-size:20px;"></p>
+        <button class="btn" onclick="setMode(g_mode)">CHƠI LẠI</button>
+        <button class="btn" style="background:#444" onclick="openScreen('menu-main')">VỀ MENU</button>
+    </div>
+
+    <div id="hud" class="hidden">
+        <div class="p-stat" style="color:#f1c40f; font-size:18px;">💰 TIỀN: <span id="m-val-hud">0</span></div>
+        <div id="stats-list"></div>
+    </div>
+
+    <div id="controls" class="hidden">
+        <div></div><div class="c-btn" onmousedown="keys['ArrowUp']=true" onmouseup="keys['ArrowUp']=false">↑</div><div></div>
+        <div class="c-btn" onmousedown="keys['ArrowLeft']=true" onmouseup="keys['ArrowLeft']=false">←</div>
+        <div class="c-btn" onmousedown="keys['ArrowDown']=true" onmouseup="keys['ArrowDown']=false">↓</div>
+        <div class="c-btn" onmousedown="keys['ArrowRight']=true" onmouseup="keys['ArrowRight']=false">→</div>
+    </div>
+    <div id="action-btns" class="hidden">
+        <div class="a-btn" onclick="useSkill()">SKILL<br>(SPACE)</div>
+    </div>
+
+    <canvas id="gameCanvas" width="950" height="600"></canvas>
+</div>
+
+<script>
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+
+let currentUser = "";
+let usersData = JSON.parse(localStorage.getItem("chau_v30_save")) || {};
+let money = 0, owned = [0], equipped = [];
+
+// Khởi tạo 50 món đồ
+const icons = ["👒","👑","🎓","🎩","🧢","💎","🍎","🐱","🚀","⚔️","🛡️","🔥","🕶️","👓","🥽","🎭","👺","🤡","👽","🤖","🎃","😺","🦊","🦁","🐶","🌀","⚡","🌟","❄️","🍀","🍄","🧨","🎇","🎆","🔮","🧿","🪀","🥊","🛹","🚲","🚜","🛸","🪐","☀️","☁️","🌈","✨","🎖️","🥇","🏆"];
+const itemsData = Array.from({length: 50}, (_, i) => ({
+    id: i, icon: icons[i], price: (i + 1) * 100,
+    slot: (i < 15) ? 'head' : (i < 30 ? 'eye' : 'hand')
+}));
+
+const quotes = ["Cha đàn bầu!", "Trâu lựu đạn!", "Chai dập dấu!", "Hiroshima!"];
+
+function login() {
+    let name = document.getElementById('username-input').value.trim();
+    if(!name) return;
+    currentUser = name;
+    if(!usersData[name]) usersData[name] = { money: 1000, owned: [0], equipped: [] };
+    money = usersData[name].money; owned = usersData[name].owned; equipped = usersData[name].equipped;
+    openScreen('menu-main');
+}
+
+function save() { if(currentUser) { usersData[currentUser] = { money, owned, equipped }; localStorage.setItem("chau_v30_save", JSON.stringify(usersData)); } }
+
+function drawPreview(divId, equipArr) {
+    let html = `<div style="width:40px; height:50px; background:#3498db; position:absolute; top:65px; left:40px; border-radius:5px;">
+                <div style="width:34px; height:34px; background:#ffdbac; border-radius:50%; position:absolute; top:-30px; left:3px;"></div>`;
+    equipArr.forEach(eid => {
+        let it = itemsData[eid];
+        if(it.slot === 'head') html += `<div style="position:absolute; top:-65px; left:-5px; font-size:55px; z-index:10;">${it.icon}</div>`;
+        if(it.slot === 'eye') html += `<div style="position:absolute; top:-25px; left:6px; font-size:22px; z-index:11;">${it.icon}</div>`;
+        if(it.slot === 'hand') {
+            html += `<div style="position:absolute; top:15px; left:-35px; font-size:30px;">${it.icon}</div>`;
+            html += `<div style="position:absolute; top:15px; left:45px; font-size:30px;">${it.icon}</div>`;
+        }
+    });
+    html += `</div>`;
+    document.getElementById(divId).innerHTML = html;
+}
+
+function openScreen(id) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.add('hidden'));
+    if(id !== 'none') document.getElementById(id).classList.remove('hidden');
+    document.getElementById('m-val-main').innerText = money;
+    document.getElementById('m-val-shop').innerText = money;
+    document.getElementById('m-val-hud').innerText = money;
+    if(id === 'menu-main') { drawPreview('main-preview', equipped); document.getElementById('welcome-txt').innerText = currentUser; }
+    if(id === 'menu-custom') { drawPreview('cust-preview', equipped); renderCustom(); }
+    if(id === 'menu-shop') renderShop();
+}
+
+function renderShop() {
+    document.getElementById('shop-grid').innerHTML = itemsData.map(it => `
+        <div class="slot" onclick="buy(${it.id})">
+            <span style="font-size:30px;">${it.icon}</span><br>
+            <small>${owned.includes(it.id)?'ĐÃ CÓ':it.price+'$'}</small>
+        </div>`).join('');
+}
+
+function renderCustom() {
+    document.getElementById('custom-grid').innerHTML = itemsData.filter(it=>owned.includes(it.id)).map(it => `
+        <div class="slot ${equipped.includes(it.id)?'equipped':''}" onclick="toggleEquip(${it.id})">
+            <span style="font-size:30px;">${it.icon}</span>
+        </div>`).join('');
+}
+
+function buy(id) { if(!owned.includes(id) && money >= itemsData[id].price) { money -= itemsData[id].price; owned.push(id); save(); renderShop(); } }
+function toggleEquip(id) {
+    let slot = itemsData[id].slot;
+    if(equipped.includes(id)) equipped = equipped.filter(e => e !== id);
+    else { equipped = equipped.filter(e => itemsData[e].slot !== slot); equipped.push(id); }
+    save(); drawPreview('cust-preview', equipped); renderCustom();
+}
+
+// --- CORE GAME ---
+let players = [], chaus = [], minions = [], items = [], obstacles = [], bullets = [];
+let keys = {}, playing = false, frame = 0, g_mode = 'normal', shake = 0;
+
+function setMode(m) {
+    g_mode = m; frame = 0; items = []; bullets = []; minions = []; obstacles = [];
+    // Tạo map đa dạng, trống ở giữa
+    for(let i=0; i<8; i++) {
+        let ox = 80 + Math.random()*790, oy = 80 + Math.random()*440;
+        if(Math.hypot(ox-475, oy-300) > 160) obstacles.push({x:ox, y:oy, w:60, h:60});
+    }
+
+    players = [{ id:0, x:475, y:300, hp:250, maxHp:250, ammo:3, quote:"", quoteT:0, skillCD:0, isAI:false, inv:0, equips:[...equipped] }];
+    if(m === 'boss') {
+        players.push({ id:1, x:550, y:350, hp:500, maxHp:500, ammo:6, quote:"AI BOT", quoteT:100, skillCD:0, isAI:true, inv:0, equips:[1, 13, 30] });
+        chaus = [
+            {id:1, x:100, y:100, hp:20000, maxHp:20000, state:'normal', color:'#2ecc71', jumpY:0, skillCD:0, jumpT:0, tx:0, ty:0},
+            {id:2, x:850, y:500, hp:20000, maxHp:20000, state:'normal', color:'#2ecc71', jumpY:0, skillCD:200, jumpT:0, tx:0, ty:0}
+        ];
+    } else {
+        chaus = [{id:1, x:850, y:300, hp:10000, maxHp:10000, state:'normal', color:'#2ecc71', jumpY:0, skillCD:0, jumpT:0, tx:0, ty:0}];
+    }
+    playing = true; openScreen('none');
+    document.getElementById('hud').classList.remove('hidden');
+    document.getElementById('controls').classList.remove('hidden');
+    document.getElementById('action-btns').classList.remove('hidden');
+    gameLoop();
+}
+
+function checkObs(x, y, r) { return obstacles.some(o => x+r > o.x && x-r < o.x+o.w && y+r > o.y && y-r < o.y+o.h); }
+
+function move(obj, dx, dy, r) {
+    if(!checkObs(obj.x + dx, obj.y, r)) obj.x += dx;
+    if(!checkObs(obj.x, obj.y + dy, r)) obj.y += dy;
+}
+
+// AI Cải tiến
+function aiProcess(p) {
+    let boss = chaus.find(c => c.hp > 0);
+    if(!boss) return;
+    let dist = Math.hypot(p.x - boss.x, p.y - boss.y);
+    let item = items.reduce((prev, curr) => (Math.hypot(p.x-curr.x, p.y-curr.y) < Math.hypot(p.x-prev.x, p.y-prev.y) ? curr : prev), items[0]);
+
+    if(p.ammo > 0 && dist < 250) {
+        let a = Math.atan2(boss.y-p.y, boss.x-p.x);
+        move(p, Math.cos(a)*5.5, Math.sin(a)*5.5, 18);
+    } else if(item) {
+        let a = Math.atan2(item.y-p.y, item.x-p.x);
+        move(p, Math.cos(a)*6, Math.sin(a)*6, 18);
+    } else {
+        // Chạy xa Boss nếu ko có đồ
+        let a = Math.atan2(p.y-boss.y, p.x-boss.x);
+        move(p, Math.cos(a)*4.5, Math.sin(a)*4.5, 18);
+    }
+}
+
+function update() {
+    frame++; if(shake > 0) shake *= 0.8;
+    
+    players.forEach(p => {
+        if(p.hp <= 0) return;
+        if(p.inv > 0) p.inv--;
+        if(p.skillCD > 0) p.skillCD--;
+        if(p.isAI) aiProcess(p);
+        else {
+            let dx=0, dy=0;
+            if(keys['ArrowUp']) dy -= 7; if(keys['ArrowDown']) dy += 7;
+            if(keys['ArrowLeft']) dx -= 7; if(keys['ArrowRight']) dx += 7;
+            move(p, dx, dy, 18);
+        }
+        p.x = Math.max(25, Math.min(925, p.x)); p.y = Math.max(25, Math.min(575, p.y));
+        if(frame % 300 === 0) { p.quote = quotes[Math.floor(Math.random()*4)]; p.quoteT = 150; }
+        if(p.quoteT > 0) p.quoteT--;
+    });
+
+    chaus.forEach(c => {
+        if(c.hp <= 0) return;
+        c.skillCD++;
+        let target = (c.id === 1 || !players[1] || players[1].hp <= 0) ? players[0] : players[1];
+        if(target.hp <= 0) target = players[0];
+
+        if(c.state === 'normal') {
+            // Chiêu 1: Nhảy (Hồi 5s)
+            if(c.skillCD % 300 === 0) { 
+                c.state='jump'; c.jumpT=60; c.tx=target.x; c.ty=target.y; 
+            }
+            // Chiêu 2: Bắn đạn (Hồi 8s)
+            else if(c.skillCD % 480 === 0) { 
+                for(let i=0; i<8; i++) bullets.push({x:c.x, y:c.y, vx:Math.cos(i*Math.PI/4)*5, vy:Math.sin(i*Math.PI/4)*5});
+            }
+            // Chiêu 3: Hóa điên (3s)
+            let madT = c.skillCD % 600;
+            let isMad = (madT > 420 && madT < 600);
+            c.color = isMad ? "red" : "#2ecc71";
+            
+            let a = Math.atan2(target.y-c.y, target.x-c.x);
+            let s = isMad ? 7.5 : 3.5;
+            move(c, Math.cos(a)*s, Math.sin(a)*s, 35);
+
+            // Đánh thường
+            if(Math.hypot(target.x-c.x, target.y-c.y) < 75 && frame % 40 === 0 && target.inv <= 0) target.hp -= 15;
+        } else if(c.state === 'jump') {
+            c.jumpT--;
+            if(c.jumpT > 40) c.jumpY -= 22;
+            else if(c.jumpT === 40) { c.x = c.tx; c.y = c.ty; } 
+            else if(c.jumpT > 5) c.jumpY += 55;
+            else if(c.jumpT === 5) {
+                shake = 20;
+                players.forEach(p => { if(Math.hypot(p.x-c.x, p.y-c.y) < 110 && p.inv <= 0) p.hp -= 40; });
+            }
+            if(c.jumpT <= 0) { c.state = 'normal'; c.jumpY = 0; }
+        }
+        // Ăn đòn từ người chơi
+        players.forEach(p => { if(p.hp > 0 && Math.hypot(p.x-c.x, p.y-c.y) < 80 && p.ammo > 0) { c.hp -= 1000; p.ammo--; shake=10; } });
+    });
+
+    // Quái tím chậm
+    if(frame % 280 === 0) minions.push({x: 950, y: Math.random()*600});
+    minions.forEach((m, i) => {
+        let a = Math.atan2(players[0].y-m.y, players[0].x-m.x);
+        m.x += Math.cos(a)*2.5; m.y += Math.sin(a)*2.5;
+        if(Math.hypot(players[0].x-m.x, players[0].y-m.y) < 25 && players[0].inv <= 0) { players[0].hp -= 8; minions.splice(i,1); }
+    });
+
+    // Rơi đồ
+    let drop = (g_mode === 'boss' ? 80 : 150);
+    if(frame % drop === 0) {
+        let rx, ry;
+        do { rx = 60 + Math.random()*830; ry = 60 + Math.random()*480; } while(checkObs(rx, ry, 20));
+        let r = Math.random(), t = r < 0.6 ? 'ammo' : (r < 0.8 ? 'heal' : 'shield');
+        items.push({x: rx, y: ry, type:t});
+    }
+
+    items.forEach((it, i) => {
+        players.forEach(p => {
+            if(Math.hypot(p.x-it.x, p.y-it.y) < 40) {
+                if(it.type==='ammo') p.ammo += 3;
+                else if(it.type==='heal') p.hp = Math.min(p.maxHp, p.hp + 30);
+                else p.inv = 300; 
+                items.splice(i,1);
+            }
+        });
+    });
+
+    bullets.forEach((b, i) => {
+        b.x += b.vx; b.y += b.vy;
+        players.forEach(p => { if(Math.hypot(p.x-b.x, p.y-b.y) < 22 && p.inv <= 0) { p.hp -= 5; bullets.splice(i,1); } });
+    });
+
+    if(players[0].hp <= 0) endGame("THẤT BẠI", "Bạn đã bị hạ gục!");
+    if(chaus.every(c => c.hp <= 0)) { 
+        let reward = g_mode==='boss'?1000:200; money += reward; save(); 
+        endGame("CHIẾN THẮNG", "Nhận được " + reward + "$"); 
+    }
+}
+
+function draw() {
+    ctx.save(); if(shake > 0) ctx.translate(Math.random()*shake-shake/2, Math.random()*shake-shake/2);
+    ctx.clearRect(0,0, canvas.width, canvas.height);
+    
+    // Tường
+    ctx.fillStyle="#333"; obstacles.forEach(o => { ctx.fillRect(o.x, o.y, o.w, o.h); ctx.strokeStyle="#555"; ctx.strokeRect(o.x, o.y, o.w, o.h); });
+
+    // Boss
+    chaus.forEach(c => {
+        if(c.hp <= 0) return;
+        if(c.state === 'jump' && c.jumpT < 58) {
+            ctx.beginPath(); ctx.strokeStyle="red"; ctx.lineWidth=3; ctx.arc(c.tx, c.ty, 100, 0, Math.PI*2); ctx.stroke();
+            ctx.fillStyle="rgba(255,0,0,0.2)"; ctx.fill();
+        }
+        ctx.fillStyle = c.color; ctx.beginPath(); ctx.ellipse(c.x, c.y + c.jumpY, 40, 50, 0, 0, Math.PI*2); ctx.fill();
+        ctx.strokeStyle="black"; ctx.lineWidth=2;
+        for(let i=-2; i<=2; i++) { ctx.beginPath(); ctx.moveTo(c.x+i*8, c.y+c.jumpY-40); ctx.lineTo(c.x+i*8, c.y+c.jumpY+40); ctx.stroke(); }
+        ctx.fillStyle="red"; ctx.fillRect(c.x-50, c.y+c.jumpY-80, 100*(c.hp/c.maxHp), 8);
+    });
+
+    items.forEach(it => { ctx.font="32px Arial"; ctx.fillText(it.type==='ammo'?"🦯":(it.type==='heal'?"❤️":"🛡️"), it.x-15, it.y+15); });
+    minions.forEach(m => { ctx.fillStyle="#9b59b6"; ctx.beginPath(); ctx.arc(m.x, m.y, 18, 0, Math.PI*2); ctx.fill(); });
+    bullets.forEach(b => { ctx.fillStyle="#f1c40f"; ctx.beginPath(); ctx.arc(b.x, b.y, 8, 0, Math.PI*2); ctx.fill(); });
+
+    // Players
+    players.forEach(p => {
+        if(p.hp <= 0) return;
+        if(p.inv > 0) { ctx.beginPath(); ctx.strokeStyle="#00ffff"; ctx.lineWidth=3; ctx.arc(p.x, p.y, 40, 0, Math.PI*2); ctx.stroke(); }
+        ctx.fillStyle = p.isAI ? "#e67e22" : "#3498db"; ctx.fillRect(p.x-15, p.y, 30, 40);
+        ctx.fillStyle = "#ffdbac"; ctx.beginPath(); ctx.arc(p.x, p.y-18, 18, 0, Math.PI*2); ctx.fill();
+        
+        p.equips.forEach(eid => {
+            let it = itemsData[eid]; ctx.textAlign="center";
+            if(it.slot === 'head') { ctx.font="45px Arial"; ctx.fillText(it.icon, p.x, p.y-45); }
+            if(it.slot === 'eye') { ctx.font="20px Arial"; ctx.fillText(it.icon, p.x, p.y-18); }
+            if(it.slot === 'hand') { ctx.font="25px Arial"; ctx.fillText(it.icon, p.x-30, p.y+15); ctx.fillText(it.icon, p.x+30, p.y+15); }
+        });
+
+        if(p.quoteT > 0) { ctx.fillStyle="#fff"; ctx.font="bold 16px Arial"; ctx.fillText(p.quote, p.x, p.y-100); }
+        ctx.fillStyle="red"; ctx.fillRect(p.x-25, p.y+45, 50*(p.hp/p.maxHp), 6);
+    });
+
+    document.getElementById('stats-list').innerHTML = `
+        <div class="p-stat">❤️ BẠN: ${Math.ceil(players[0].hp)} | 🦯: ${players[0].ammo}</div>
+        ${players[1] ? `<div class="p-stat" style="border-color:#e67e22">❤️ AI: ${Math.ceil(players[1].hp)} | 🦯: ${players[1].ammo}</div>` : ''}
+    `;
+    ctx.restore();
+}
+
+function useSkill() { if(players[0].skillCD <= 0) { shake = 30; minions = []; players[0].skillCD = 400; } }
+function gameLoop() { if(!playing) return; update(); draw(); requestAnimationFrame(gameLoop); }
+function endGame(t, m) { playing = false; document.getElementById('end-title').innerText = t; document.getElementById('end-msg').innerText = m; openScreen('menu-end'); }
+
+window.onkeydown = e => { keys[e.code] = true; if(e.code === 'Space') { e.preventDefault(); useSkill(); } };
+window.onkeyup = e => keys[e.code] = false;
+</script>
+</body>
+</html>
